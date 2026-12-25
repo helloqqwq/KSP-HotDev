@@ -1,0 +1,46 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net472</TargetFramework>
+    <GenerateAssemblyInfo>true</GenerateAssemblyInfo>
+    <HotBuildNumber Condition="'$(HotBuildNumber)' == ''">0</HotBuildNumber>
+    <HotBuildVersion Condition="'$(HotBuildVersion)' == ''">1.0.0.1</HotBuildVersion>
+    <AssemblyVersion>$(HotBuildVersion)</AssemblyVersion>
+    <FileVersion>$(HotBuildVersion)</FileVersion>
+    <Version>$(HotBuildVersion)</Version>
+    <InformationalVersion>hot-$(HotBuildVersion)</InformationalVersion>
+    <AssemblyName>KspHotDev.Payload.g$(HotBuildNumber)</AssemblyName>
+    <RootNamespace>KspHotDev.Terrain</RootNamespace>
+    <OutputPath>..\..\artifacts\payload\</OutputPath>
+    <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
+    <DebugType>full</DebugType>
+    <Optimize>false</Optimize>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NETFramework.ReferenceAssemblies" Version="1.0.3" PrivateAssets="all" />
+    <Reference Include="KspHotDev.Loader">
+      <HintPath>..\..\artifacts\loader\KspHotDev.Loader.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="Assembly-CSharp">
+      <HintPath>$(KspManagedDir)\Assembly-CSharp.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="UnityEngine.CoreModule">
+      <HintPath>$(KspManagedDir)\UnityEngine.CoreModule.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="UnityEngine.ImageConversionModule">
+      <HintPath>$(KspManagedDir)\UnityEngine.ImageConversionModule.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="UnityEngine.PhysicsModule">
+      <HintPath>$(KspManagedDir)\UnityEngine.PhysicsModule.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="0Harmony">
+      <HintPath>$(KspDir)\GameData\000_Harmony\0Harmony.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+  </ItemGroup>
+</Project>
