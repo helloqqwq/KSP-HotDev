@@ -1,58 +1,39 @@
 # KSP-HotDev
 
-给 Kerbal Space Program 1.12.x 用的热重载开发工具 + 物理驱动的地形破坏原型。
+给 Kerbal Space Program 1.12.x 用的**热重载开发框架**：稳定加载器 + 可热替换 Payload + TCP 控制端口 + PowerShell CLI。
 
-- 稳定的加载器 + 可热替换 Payload：修改 C# 代码后不需要重启 KSP。
-- 基于 PQS 高度注入的解析弹坑系统：支持圆形爆炸坑、斜撞击拉长坑、坑缘引水缺口、内陆干燥判断、建筑/载具伤害与存档持久化。
-- 真实载具撞击检测：按撞击前质量与对地速度计算动能并换算 TNT 当量，自动生成对应弹坑。
-- BDArmory 桥接接口：自动拦截爆炸/核弹事件并转成地形撞击。
-- 小行星撞击电影录制：5° 掠地撞击、逐帧弹坑生长动画、低角度相机跟随、PQS 网格实时变形与最终重建。
+- 加载器 DLL 只加载一次，开发中只替换 Payload DLL，**不用重启 KSP**。
+- 自动监听 Payload 文件变化并热重载；新 Payload 编译/加载失败时自动回滚到上一版。
+- Harmony 补丁按 generation 隔离与清理，连续重载不会叠加或丢失补丁。
+- 内置 `HotDevScenario` 存档持久化，Payload 可通过 `HotPayloadContext` 读写当前存档数据。
+- 提供 `ksphot` CLI：安装加载器、编译/热替换示例 Payload、监听源码、发送游戏内命令、查看状态。
+- 附带最小示例 Payload（`KspHotDev.SamplePayload`），可作为开发新 Payload 的模板。
 
-> 本项目是开发原型/实验工程，不是成品游戏模组。弹坑采用解析高度场而不是在线连续介质求解，详见下文“物理模型与限制”。
-
-## 演示
-
-5° 近水平掠地撞击小行星动画（1280×720，30 fps，10 秒）：
-
-- 视频：[docs/media/asteroid-impact-5deg.mp4](docs/media/asteroid-impact-5deg.mp4)
-- 关键帧拼贴：[docs/media/asteroid-impact-5deg-contact.png](docs/media/asteroid-impact-5deg-contact.png)
-- 参数记录：[docs/media/asteroid-impact-5deg-summary.txt](docs/media/asteroid-impact-5deg-summary.txt)
-
-![小行星撞击关键帧](docs/media/asteroid-impact-5deg-contact.png)
-
-![原生 PQS 弹坑俯视](docs/media/crater-native-topdown.png)
-
-动画中撞击点、当量、弹坑尺寸、PQS 重建与真实地形高度注入均由游戏内模组实际执行；录制期间冻结游戏时间并按帧推进。
+> 地形碰撞/破坏模组是独立仓库：[KSP-TerrainDestruction](https://github.com/helloqqwq/KSP-TerrainDestruction)。它作为本框架的一个 Payload 运行。
 
 ## 仓库结构
 
 ```text
-src/KspHotDev.Loader/       稳定加载器：热重载、TCP 控制端口、Harmony 清理、Scenario 持久化
-src/KspHotDev.Payload/      地形破坏 Payload
-  TerrainPayload.cs         PQS 高度注入、弹坑事件管理、命令注册、PQS 聚焦与重建
-  TerrainModel.cs           圆形/斜撞击/缺口解析剖面与存档序列化
-  VesselImpactSystem.cs     真实载具触地检测（Part.HandleCollision / Vessel.CheckKill）
-  BlastDamage.cs            建筑与载具部件爆炸伤害
-  BdaBridge.cs              BDArmory 爆炸/核弹桥接
-  TerrainExplosionApi.cs    对外提交爆炸/撞击的公开接口
-  CinematicSystem.cs        小行星撞击动画录制与逐帧弹坑生长
-  SceneDiagnostics.cs       诊断命令
-  CraterVisualSystem.cs     旧版自建海面/弹坑覆盖渲染（当前未启用，保留作参考）
-  WaterSim.cs               旧版浅水求解器（当前未启用，保留作参考）
-tools/                      测试存档与端到端测试脚本
-tests/                      失败 Payload 回滚测试
-physics/                    离线三维 MLS-MPM 撞击求解器（Taichi/CUDA，结果不随仓库分发）
-web/crater-preview/         Three.js 实时参数化撞击预览页
-docs/                       物理阶段方案与演示素材
+src/KspHotDev.Loader/        稳定加载器
+  HotLoader.cs               KSPAddon 入口、程序集热加载/卸载、自动重载、Harmony 清理、状态窗口
+  ControlServer.cs           127.0.0.1:31080 命令服务
+  HotPayload.cs             IHotPayload / IHotScenarioListener / HotPayloadContext 契约
+  HotDevScenario.cs         存档 ScenarioModule（FLIGHT / SPACECENTER / TRACKSTATION）
+  HotScenarioStore.cs       当前存档 ConfigNode 存储
+  KspHotDev.Loader.csproj
+src/KspHotDev.SamplePayload/ 最小示例 Payload（命令、Harmony 探针、存档计数）
+tests/KspHotDev.BadPayload/  用于验证失败回滚的测试 Payload
+ksphot.ps1 / ksphot.cmd      PowerShell CLI
+Directory.Build.props        KSP 路径与目标框架配置
+ksp-hot-dev.local.props.example  本地路径配置模板
 ```
 
 ## 环境要求
 
 - Windows x64，KSP 1.12.5（`KSP_x64.exe`）
-- 已安装 Harmony（`GameData/000_Harmony/0Harmony.dll`）
-- .NET SDK（工程目标框架 `net472`，通过 NuGet 引用 `Microsoft.NETFramework.ReferenceAssemblies`）
+- Harmony（`GameData/000_Harmony/0Harmony.dll`）
+- .NET SDK（工程目标框架 `net472`，NuGet 引用 `Microsoft.NETFramework.ReferenceAssemblies`）
 - PowerShell 5+
-- 可选：ffmpeg（把小行星动画 PNG 帧序列编码成 MP4）；Python 3.11 + Taichi（运行离线物理）
 
 ## 快速开始
 
@@ -63,147 +44,112 @@ Copy-Item ksp-hot-dev.local.props.example ksp-hot-dev.local.props
 # 编辑 ksp-hot-dev.local.props，把 <KspDir> 改成自己的 KSP 目录
 ```
 
-2. 编译加载器与 Payload 并安装到游戏：
+2. 编译加载器和示例 Payload，并安装到游戏：
 
 ```powershell
 .\ksphot.cmd install
 ```
 
-会在 `GameData\KspHotDev\` 下安装加载器 DLL 与 `hotdev.cfg`。
+会安装：
 
-3. 启动 KSP 到主菜单后检查：
+```text
+GameData\KspHotDev\Plugins\KspHotDev.Loader.dll
+GameData\KspHotDev\hotdev.cfg
+```
+
+3. 启动 KSP 到主菜单，检查连接与 Harmony 探针：
 
 ```powershell
 .\ksphot.cmd status
-.\ksphot.cmd probe      # 预期: OK base|patched
+.\ksphot.cmd probe        # 预期: OK base|patched
+.\ksphot.cmd cmd sample.ping
+.\ksphot.cmd cmd sample.bump
 ```
 
-4. 之后只改 Payload 时可热重载：
+4. 修改 `src\KspHotDev.SamplePayload\SamplePayload.cs` 后热重载：
 
 ```powershell
-.\ksphot.cmd build      # 编译并自动热重载
-.\ksphot.cmd watch      # 监听源码，保存即编译
+.\ksphot.cmd build        # 编译并原子替换 Payload DLL，游戏内自动重载
+.\ksphot.cmd watch        # 或监听源码，保存即编译
 ```
 
-> 修改 `KspHotDev.Loader` 后需要重启 KSP。
+> 修改 `KspHotDev.Loader` 本身后需要重启一次 KSP。
 
-## 常用命令
-
-完整命令列表可通过 `.\ksphot.cmd status` 查看。所有命令通过 `.\ksphot.cmd cmd <name> [args]` 调用。
-
-### 地形撞击
+## CLI 命令
 
 ```text
-terrain.impactat <body> <lat> <lon> <radius> [depthRatio]
-terrain.obliqueat <body> <lat> <lon> <radius> [depthRatio] [angleDeg] [headingDeg]
-terrain.explodeat <body> <lat> <lon> <yieldKt> [angleDeg] [headingDeg]
-terrain.tsar
-terrain.tsarat <body> <lat> <lon>
-terrain.heightat <body> <lat> <lon>
-terrain.list
-terrain.restore <all|last|id>
-terrain.rebuild [body]
-terrain.screenshot
-terrain.focusat <lat> <lon> [height]
-terrain.unfocus
+ksphot install                  编译并安装稳定加载器，写入热载荷配置
+ksphot build                    编译示例 Payload 并复制到 hot/（游戏内自动热重载）
+ksphot watch                    监听 Payload 源码，保存即编译
+ksphot ping                     测试游戏内控制端口
+ksphot status                   查看 generation、程序集版本、错误、可用命令
+ksphot probe                    测试 Harmony 补丁清理（预期: OK base|patched）
+ksphot reload [dll路径]         立即重载当前载荷
+ksphot unload                   卸载当前载荷，移除 Harmony 补丁
+ksphot cmd <name> [args...]     调用 Payload 注册的命令
+ksphot overlay [on|off]         显示/隐藏游戏内状态窗口
+ksphot autoreload [on|off]      开关文件变化自动重载
+ksphot help                     帮助
 ```
 
-示例：
+直接通过 TCP 调用控制端口时，协议为每行一条命令：`CMD <name> [args...]`、`PING`、`STATUS`、`RELOAD` 等，响应一行文本。
 
-```powershell
-.\ksphot.cmd cmd terrain.explodeat Kerbin -0.5 -75.5 1200 5 30
-.\ksphot.cmd cmd terrain.heightat Kerbin -0.5 -75.5
-.\ksphot.cmd cmd terrain.list
-.\ksphot.cmd cmd terrain.restore all
-```
+## Payload 开发约定
 
-### 真实载具撞击
-
-- 自动检测任意已加载载具触地/崩穿地形：
-  - `Part.HandleCollision(Collision)` 前缀处理普通触地碰撞；
-  - `Vessel.CheckKill()` 前缀拦截高速穿透碰撞网格时的“崩穿地形”销毁路径。
-- 撞击前每帧缓存整船质量与对地速度，撞击时按 `E = ½mv²`、`1 kt TNT = 4.184e12 J` 计算当量，并由速度方向计算撞击仰角/方位角。
-- 默认当量低于 `1e-4 kt`（约 418 MJ）的碰撞只写日志，不写入地形。
-
-调试命令：
-
-```text
-terrain.vesselimpacts                         查看检测器状态与最近一次载具撞击
-asteroid.spawn <lat> <lon> <alt> <speedDown> [seed]   生成真实 KSP 小行星载具撞向地表
-```
-
-### 小行星撞击动画录制
-
-```text
-terrain.cine start [outDir] [lat] [lon] [yieldKt]
-terrain.cine status
-terrain.cine abort
-```
-
-- 默认在 Kerbin `lat=8.5, lon=-79.0` 生成一段 10 秒、30 fps、1280×720 的录制。
-- 小行星沿相对水平面 5° 的掠地轨迹撞击地表，走 `TriggerYieldExplosion` 的斜撞击分支（`CreateObliqueEvent` / `EvaluateOblique`）。
-- 撞击后不立即整球重建，而是按挖掘曲线 `scale(t) = 1 - (1 - t/T)^2.2`（T = 1.5 s）逐帧改写撞击区域 PQS 叶节点顶点，实现弹坑连续生长；录制结束后执行一次完整 `PQS.RebuildSphere()` 保持网格与持久化状态一致。
-- 录制输出 PNG 帧序列和 `summary.txt`；视频编码示例：
-
-```powershell
-ffmpeg -framerate 30 -i frames-asteroid/frame_%04d.png -c:v libx264 -crf 17 -pix_fmt yuv420p asteroid-impact-5deg.mp4
-```
-
-> 录制期间会冻结游戏时间（`Time.timeScale=0`），小行星轨迹是物理当量驱动的脚本慢动作，不是自由轨道物理；小行星外观为程序化网格。不同分辨率/模组环境下云层与远山可能出现 LOD 视觉瑕疵。
-
-### 诊断
-
-```text
-diag.vessel / diag.vessels / diag.camera / diag.terrain / diag.pqs / diag.ocean / diag.buildings
-vessel.focus <name|index>
-terrain.meshprobe
-test.save / test.quicksave / test.quickload / test.loadflight / test.shift
-```
-
-## 物理模型与实现说明
-
-- **基础地形从不被修改**：弹坑以 `ImpactEvent` 形式叠加在 `PQS.Mod_OnVertexBuildHeight` 的 Harmony 后置补丁里，渲染网格和碰撞体使用同一份高度；恢复只需删除事件。
-- **弹坑剖面**：
-  - 圆形爆炸坑：碗形 + 略外移的坑缘 + 外围抛射物裙边；
-  - 斜撞击坑：沿去向往返不对称拉长，包含不对称坑缘与抛射物；
-  - 坑缘缺口：可配置的切向高斯通道，用于引水；
-  - 内陆干燥：通过 BFS 计算弹坑是否与海连通，不连通时钳制坑底不低于海平面，避免原版海面灌入；
-  - 水体渲染完全交还原生 PQS + Scatterer，不创建自建海面/覆盖层。
-- **当量与坑尺寸**：`D = 372 · (yieldKt / 104)^(1/3)`（米），深度与坑缘按比例；当量来自爆炸命令、BDA 事件或载具动能换算。
-- **伤害链路**：`BlastDamage` 在 PQS 重建后重新拆除受影响建筑，并处理载具部件爆炸、推力与 8 秒兜底扫描。
-- **对 PQS 细节目标的修正**：KSP 原版 `PQSMod_CelestialBodyTransform.OnPreUpdate` 每帧会把 `PQS.target` 重置为活动载具，导致远离飞船的撞击点无法细分；本模组在聚焦覆盖期间跳过该重置，并在 `OnSphereStart` 后写回聚焦目标。
-- **已知限制**：
-  - 完整 `PQS.RebuildSphere()` 在测试环境中约 2–3 秒主线程阻塞，正式模组应改为局部 patch 更新；
-  - 解析剖面不是在线三维连续介质计算；离线 MLS-MPM 求解器在 `physics/` 中单独运行，尚未接入游戏主循环；
-  - Kerbin 原生 PQS 顶点间距为数十米量级，几米级的小弹坑在视觉上不可见；
-  - 多次连续 PQS 重建配合 Parallax 等修改地形的模组时，测试环境出现过崩溃，请自行评估兼容性；
-  - `CraterVisualSystem.cs` 与 `WaterSim.cs` 是早期自建水面/覆盖渲染实验，当前 `_visuals=null` 未启用。
-
-## 对外接口（BDArmory / 其它模组）
+Payload 程序集引用 `KspHotDev.Loader.dll`，并至少实现一个 `IHotPayload` 类型：
 
 ```csharp
-// 只提交当量（默认垂直撞击）
-TerrainExplosionApi.SubmitExplosion(Vector3 worldPosition, double yieldKt, string source);
+using KspHotDev;
 
-// 完整的撞击请求
-TerrainExplosionApi.SubmitExplosion(new TerrainExplosionRequest
+public sealed class MyPayload : IHotPayload
 {
-    WorldPosition = worldPosition,
-    YieldKt = 1200.0,
-    ImpactAngleDeg = 5f,   // 90 = 垂直，越小越掠射
-    HeadingDeg = 30f,
-    Source = "my.mod",
-    WeaponName = "example",
-    ApplyBlastDamage = true,
-});
+    public void Initialize(HotPayloadContext context)
+    {
+        context.RegisterCommand("my.ping", args => "pong " + context.Generation);
+        context.Log("my payload ready");
+        // 需要 Harmony 时，用 context.HarmonyId 创建 Harmony 实例并在 Shutdown 里 UnpatchAll
+    }
+    public void Shutdown() { }
+    public void OnUpdate() { }
+    public void OnFixedUpdate() { }
+    public void OnGui() { }
+}
 ```
 
-内置 BDArmory 桥接会拦截 `BDArmory.FX.ExplosionFx.CreateExplosion` 与 `NukeFX.CreateExplosion`，把 kg TNT / kt 当量转换为地形撞击。
+- `HotPayloadContext` 提供 `Generation`、`HarmonyId`、`GameRoot`、`PayloadPath`、`RegisterCommand`、`Log`、`ScenarioRevision`、`LoadScenarioData` / `SaveScenarioData` / `ClearScenarioData`。
+- 实现 `IHotScenarioListener` 可在 KSP 读档后收到 `OnScenarioLoaded()` 回调。
+- 参考实现：`src/KspHotDev.SamplePayload/SamplePayload.cs`。
 
-## 离线物理与网页预览
+### 接入自定义 Payload 工程
 
-- `physics/`：独立三维 MLS-MPM 撞击求解器（Hencky 弹性 + Drucker-Prager 塑性、刚体-地面动量守恒耦合、形状/入射角/速度/材料参数），详见 [physics/README.md](physics/README.md)。大型计算结果（`physics/results/`）不随仓库分发。
-- `web/crater-preview/`：Three.js 实时参数化撞击预览页，详见 [web/crater-preview/README.md](web/crater-preview/README.md)。`vendor/` 内为 Three.js 及其 MIT 许可代码。
+`ksphot.ps1` 顶部变量默认指向 `src\KspHotDev.SamplePayload`。开发自己的 Payload 时可以：
+
+- 直接替换/修改 `SamplePayload` 工程与源码；或
+- 修改 `ksphot.ps1` 中的 `$PayloadProject`、`$HotDll`、`$HotPdb`、`Get-PayloadSourceSignature` 里的源码目录；或
+- 不修改 `ksphot.ps1`，只把编译好的 DLL 复制到 `GameData\KspHotDev\hot\`，并确保 `hotdev.cfg` 中 `payload=` 指向该文件。
+
+`hotdev.cfg` 示例：
+
+```text
+port=31080
+payload=C:\...\GameData\KspHotDev\hot\KspHotDev.SamplePayload.dll
+autoReload=true
+showOverlay=true
+```
+
+## 配置
+
+本地构建路径由 `ksp-hot-dev.local.props` 提供：
+
+```xml
+<Project>
+  <PropertyGroup>
+    <KspDir>C:\Program Files (x86)\Steam\steamapps\common\Kerbal Space Program</KspDir>
+  </PropertyGroup>
+</Project>
+```
+
+`Directory.Build.props` 也支持环境变量 `KSP_DIR`。
 
 ## 许可证
 

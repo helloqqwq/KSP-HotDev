@@ -8,8 +8,8 @@
     <FileVersion>$(HotBuildVersion)</FileVersion>
     <Version>$(HotBuildVersion)</Version>
     <InformationalVersion>hot-$(HotBuildVersion)</InformationalVersion>
-    <AssemblyName>KspHotDev.Payload.g$(HotBuildNumber)</AssemblyName>
-    <RootNamespace>KspHotDev.Terrain</RootNamespace>
+    <AssemblyName>KspHotDev.SamplePayload.g$(HotBuildNumber)</AssemblyName>
+    <RootNamespace>KspHotDev.SamplePayload</RootNamespace>
     <OutputPath>..\..\artifacts\payload\</OutputPath>
     <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
     <DebugType>full</DebugType>
@@ -28,14 +28,6 @@
     </Reference>
     <Reference Include="UnityEngine.CoreModule">
       <HintPath>$(KspManagedDir)\UnityEngine.CoreModule.dll</HintPath>
-      <Private>false</Private>
-    </Reference>
-    <Reference Include="UnityEngine.ImageConversionModule">
-      <HintPath>$(KspManagedDir)\UnityEngine.ImageConversionModule.dll</HintPath>
-      <Private>false</Private>
-    </Reference>
-    <Reference Include="UnityEngine.PhysicsModule">
-      <HintPath>$(KspManagedDir)\UnityEngine.PhysicsModule.dll</HintPath>
       <Private>false</Private>
     </Reference>
     <Reference Include="0Harmony">

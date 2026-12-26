@@ -15,12 +15,12 @@ $Root = $PSScriptRoot
 $LocalPropsPath = Join-Path $Root 'ksp-hot-dev.local.props'
 $DirectoryPropsPath = Join-Path $Root 'Directory.Build.props'
 $LoaderProject = Join-Path $Root 'src\KspHotDev.Loader\KspHotDev.Loader.csproj'
-$PayloadProject = Join-Path $Root 'src\KspHotDev.Payload\KspHotDev.Payload.csproj'
+$PayloadProject = Join-Path $Root 'src\KspHotDev.SamplePayload\KspHotDev.SamplePayload.csproj'
 $LoaderArtifactDir = Join-Path $Root 'artifacts\loader'
 $PayloadArtifactDir = Join-Path $Root 'artifacts\payload'
 $HotDir = Join-Path $Root 'hot'
-$HotDll = Join-Path $HotDir 'KspHotDev.Payload.dll'
-$HotPdb = Join-Path $HotDir 'KspHotDev.Payload.pdb'
+$HotDll = Join-Path $HotDir 'KspHotDev.SamplePayload.dll'
+$HotPdb = Join-Path $HotDir 'KspHotDev.SamplePayload.pdb'
 $BuildCounterPath = Join-Path $Root 'build-counter.txt'
 $DefaultPort = 31080
 
@@ -110,11 +110,11 @@ function Build-Payload {
 
     $buildNumber = Get-NextHotBuildNumber
     $buildVersion = "1.0.$buildNumber.0"
-    Invoke-BuildProject -Project $PayloadProject -Label 'KspHotDev.Payload' -BuildVersion $buildVersion -BuildNumber $buildNumber
+    Invoke-BuildProject -Project $PayloadProject -Label 'KspHotDev.SamplePayload' -BuildVersion $buildVersion -BuildNumber $buildNumber
 
     New-Item -ItemType Directory -Force -Path $HotDir | Out-Null
-    $srcDll = Join-Path $PayloadArtifactDir ("KspHotDev.Payload.g{0}.dll" -f $buildNumber)
-    $srcPdb = Join-Path $PayloadArtifactDir ("KspHotDev.Payload.g{0}.pdb" -f $buildNumber)
+    $srcDll = Join-Path $PayloadArtifactDir ("KspHotDev.SamplePayload.g{0}.dll" -f $buildNumber)
+    $srcPdb = Join-Path $PayloadArtifactDir ("KspHotDev.SamplePayload.g{0}.pdb" -f $buildNumber)
     if (-not (Test-Path -LiteralPath $srcDll)) {
         throw "找不到编译产物: $srcDll"
     }
@@ -212,7 +212,7 @@ function Invoke-HotCommand {
 
 function Get-PayloadSourceSignature {
     $paths = @()
-    $payloadDir = Join-Path $Root 'src\KspHotDev.Payload'
+    $payloadDir = Join-Path $Root 'src\KspHotDev.SamplePayload'
     $files = Get-ChildItem -LiteralPath $payloadDir -Recurse -File |
         Where-Object { $_.FullName -notmatch '\\(obj|bin)\\' }
     $paths += $files
